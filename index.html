@@ -213,7 +213,25 @@
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
     @media print{dialog{overflow:visible;max-height:none;max-width:none}}
-</style>
+
+    @media screen {
+      .table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap {
+        overflow:auto;max-inline-size:100%;min-inline-size:0;overscroll-behavior-inline:contain;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) table {
+        table-layout:auto;min-width:max-content;overflow-wrap:normal;word-break:normal;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) :is(td,th) {
+        min-width:6em;max-width:28em;overflow-wrap:break-word;word-break:normal;
+      }
+    }
+    @media screen and (max-width:650px){
+      .form-grid{grid-template-columns:minmax(0,1fr)}
+      .form-grid>*{min-width:0}
+      .form-grid .full{grid-column:1/-1}
+      .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -378,7 +396,7 @@
         </div>
         <div>
           <div class="lbl">Treffer &amp; Capture Groups</div>
-          <div style="overflow-x:auto" id="rxTableWrap"></div>
+          <div style="overflow-x:auto" id="rxTableWrap" role="region" tabindex="0" aria-label="Treffer · horizontal blättern"></div>
         </div>
       </div>
     </section>
@@ -999,7 +1017,12 @@
   (() => {
     const register=(name,description,execute,schema={},readOnlyHint=true)=>{
       const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
-      const props={description,inputSchema,annotations:{readOnlyHint}};
+      const fields={"check_json": ["valid"]}[name];
+      const properties=Object.fromEntries(fields.map(key=>[key,
+        ["requested","valid"].includes(key)?{type:"boolean"}:{type:"integer",minimum:0}
+      ]));
+      const outputSchema={type:"object",properties,required:fields,additionalProperties:false};
+      const props={description,inputSchema,outputSchema,annotations:{readOnlyHint}};
       try {
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
