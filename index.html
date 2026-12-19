@@ -279,8 +279,8 @@ mark{color:#241736!important;background:#ffe69a!important}
       <div class="api-grid">
         <aside class="card stack">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong>Request-Sammlung</strong>
-            <button type="button" id="btnNewReq" class="btn-sm btn-pale">+ Neu</button>
+            <strong>Anfragesammlung</strong>
+            <button type="button" id="btnNewReq" class="btn-sm btn-pale">+ Neue Anfrage</button>
           </div>
           <div id="reqList" class="stack" style="gap:7px"></div>
         </aside>
@@ -331,7 +331,7 @@ mark{color:#241736!important;background:#ffe69a!important}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <strong>JSON Formatter, Tree Viewer &amp; Struktureller Diff</strong>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" id="btnJsonPretty" class="btn-primary btn-sm">Formatieren (2 Spaces)</button>
+            <button type="button" id="btnJsonPretty" class="btn-primary btn-sm">JSON formatieren (2 Leerzeichen)</button>
             <button type="button" id="btnJsonMin" class="btn-sm">Minifizieren</button>
             <button type="button" id="btnJsonDiff" class="btn-pale btn-sm">A vs. B vergleichen (Diff)</button>
             <button type="button" id="btnJsonCopy" class="btn-sm">JSON A kopieren</button>
@@ -471,7 +471,7 @@ mark{color:#241736!important;background:#ffe69a!important}
   <!-- IO DIALOG -->
   <dialog id="ioDialog">
     <div class="dlg-head">
-      <h2>Request-Sammlung Import / Export</h2>
+      <h2>Anfragesammlung Import / Export</h2>
       <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
     </div>
     <div class="dlg-body stack">
@@ -696,12 +696,12 @@ mark{color:#241736!important;background:#ffe69a!important}
 
     document.getElementById("btnNewReq").onclick = () => {
       state.activeReqId = null;
-      document.getElementById("reqName").value = "Neuer Request";
+      document.getElementById("reqName").value = "Neue Anfrage";
       document.getElementById("reqMethod").value = "GET";
       document.getElementById("reqUrl").value = "";
       document.getElementById("reqHeaders").value = "Accept: application/json";
       document.getElementById("reqBody").value = "";
-      renderReqList();
+      renderReqList();document.getElementById("reqUrl").focus();showToast("Neue Anfrage bereit");
     };
 
     document.getElementById("btnSaveReq").textContent="Als Vorlage sichern";

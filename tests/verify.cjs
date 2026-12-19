@@ -90,6 +90,8 @@ async function main(engine){
   }
  }
  await narrow.context().close()
+ await p.getByRole('button',{name:'Neue Anfrage'}).first().press('Enter')
+ assert.equal(await val('#reqUrl'),'');assert.equal(await val('#reqMethod'),'GET')
  await click('[data-view=json]');await fill('#jsonInputA','{"x":1}');await click('#btnJsonPretty');assert.match(await val('#jsonInputA'),/\n/)
  await fill('#jsonInputB','{"x":2}');await click('#btnJsonDiff');assert.match(await txt('main'),/x/)
  await click('[data-view=jwt]');await fill('#jwtInput','a.b');assert.match(await txt('#jwtHeaderOut'),/Ungültig/)
