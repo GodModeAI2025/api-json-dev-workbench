@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src blob:; connect-src *; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f8f8fb">
+  <title>DevWerk — API-, JSON-, JWT- &amp; Entwickler-Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23613bd6'/%3E%3Cpath d='M18 16l-8 8 8 8M30 16l8 8-8 8M26 13l-4 22' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f8f8fb;
+      --surface: #ffffff;
+      --ink: #221e32;
+      --sub: #666376;
+      --brand: #613bd6;
+      --accent: #6b45e7;
+      --deep: #4a29b7;
+      --pale: #f1edff;
+      --edge: #e5e3eb;
+      --teal: #12624e;
+      --teal-bg: #e8f5f1;
+      --error: #ab2450;
+      --error-bg: #fdecf1;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --shadow: 0 6px 20px #2920440a, 0 1px 3px #20134508;
+      --radius: 14px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.5; font-size: 15px; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button {
+      cursor: pointer; border: 1px solid var(--edge); background: var(--surface);
+      border-radius: 10px; padding: 8px 13px; font-weight: 600; font-size: 13.5px;
+      display: inline-flex; align-items: center; gap: 6px; transition: background .15s, border-color .15s, color .15s;
+    }
+    button:hover { border-color: var(--brand); color: var(--brand); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .btn-primary:hover { background: var(--deep); border-color: var(--deep); color: #fff; }
+    .btn-pale { background: var(--pale); color: var(--brand); border-color: transparent; }
+    .btn-pale:hover { background: #e5dcff; color: var(--deep); }
+    .btn-danger { color: var(--error); border-color: #f3cdd8; background: var(--error-bg); }
+    .btn-danger:hover { background: var(--error); color: #fff; border-color: var(--error); }
+    .btn-sm { padding: 5px 9px; font-size: 12.5px; border-radius: 8px; }
+    input[type="text"], select, textarea {
+      width: 100%; padding: 8px 11px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface);
+    }
+    label.lbl { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .03em; }
+    .mono { font-family: var(--mono); font-size: 13px; }
+
+    header.topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--edge); padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; }
+    .brand h1 { margin: 0; font-size: 16px; line-height: 1.2; }
+    .brand .sub { font-size: 12px; color: var(--sub); }
+    nav.tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 12px; border: 1px solid var(--edge); flex-wrap: wrap; }
+    nav.tabs button { border: none; background: transparent; color: var(--sub); padding: 7px 12px; border-radius: 9px; }
+    nav.tabs button[aria-selected="true"] { background: var(--surface); color: var(--brand); box-shadow: 0 1px 4px #221e3214; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    main.wrap { max-width: 1280px; margin: 0 auto; padding: 18px 20px; }
+    .card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+    .row > * { flex: 1; min-width: 180px; }
+    .divider { border: 0; border-top: 1px solid var(--edge); margin: 10px 0; }
+
+    .api-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+    .col-item {
+      border: 1px solid var(--edge); border-radius: 10px; padding: 9px 11px;
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .col-item:hover { border-color: #c5b6f5; }
+    .col-item.active { border-color: var(--brand); background: var(--pale); }
+    .method-tag { font-family: var(--mono); font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: var(--pale); color: var(--brand); }
+    .method-POST { background: var(--teal-bg); color: var(--teal); }
+    .method-PUT, .method-PATCH { background: var(--amber-bg); color: var(--amber); }
+    .method-DELETE { background: var(--error-bg); color: var(--error); }
+
+    pre.code-out {
+      margin: 0; padding: 12px; border-radius: 10px; background: var(--bg);
+      border: 1px solid var(--edge); overflow: auto; max-height: 360px;
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    }
+    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--pale); color: var(--brand); }
+    .badge.ok { background: var(--teal-bg); color: var(--teal); }
+    .badge.err { background: var(--error-bg); color: var(--error); }
+    .badge.warn { background: var(--amber-bg); color: var(--amber); }
+
+    .tree details { margin-left: 16px; }
+    .tree summary { cursor: pointer; font-family: var(--mono); font-size: 13px; padding: 2px 0; }
+    .tree-leaf { margin-left: 18px; font-family: var(--mono); font-size: 13px; padding: 2px 0; }
+    .k-name { color: var(--brand); font-weight: 700; }
+    .v-str { color: var(--teal); }
+    .v-num { color: var(--amber); }
+    .v-bool { color: var(--error); }
+
+    .diff-add { background: var(--teal-bg); color: var(--teal); padding: 4px 8px; border-radius: 6px; font-family: var(--mono); font-size: 12.5px; }
+    .diff-rem { background: var(--error-bg); color: var(--error); padding: 4px 8px; border-radius: 6px; font-family: var(--mono); font-size: 12.5px; }
+    .diff-chg { background: var(--amber-bg); color: var(--amber); padding: 4px 8px; border-radius: 6px; font-family: var(--mono); font-size: 12.5px; }
+
+    mark.rx-hit { background: #ddd1ff; color: var(--deep); border-radius: 3px; padding: 0 2px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--edge); text-align: left; font-family: var(--mono); }
+    th { background: var(--bg); color: var(--sub); font-family: var(--font); font-size: 12px; }
+    .notice { padding: 10px 13px; border-radius: 10px; background: var(--pale); color: var(--deep); font-size: 13px; }
+    .notice.err { background: var(--error-bg); color: var(--error); }
+
+    dialog {
+      border: 1px solid var(--edge); border-radius: 16px; padding: 0;
+      max-width: 560px; width: calc(100% - 28px);
+      box-shadow: 0 24px 60px #221e322e; background: var(--surface); color: var(--ink);
+    }
+    dialog::backdrop { background: rgba(34, 30, 50, 0.42); backdrop-filter: blur(2px); }
+    .dlg-head { padding: 15px 18px; border-bottom: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; }
+    .dlg-head h2 { margin: 0; font-size: 16.5px; }
+    .dlg-body { padding: 16px 18px; }
+
+    footer.legal {
+      max-width: 1280px; margin: 22px auto 30px; padding: 0 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      color: var(--sub); font-size: 12.5px;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff;
+      padding: 10px 16px; border-radius: 10px; font-size: 13.5px;
+      box-shadow: 0 10px 28px #221e3238; opacity: 0; transform: translateY(8px);
+      pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 920px) { .api-grid { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @media print {
+      header.topbar, .no-print, footer.legal, dialog { display: none !important; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>
+        </svg>
+      </div>
+      <div>
+        <h1>DevWerk</h1>
+        <div class="sub">API-Client · JSON/Diff · JWT · Regex · Krypto-Helfer</div>
+      </div>
+    </div>
+
+    <nav class="tabs" aria-label="Werkzeuge">
+      <button type="button" data-view="api" aria-selected="true">API-Client</button>
+      <button type="button" data-view="json" aria-selected="false">JSON &amp; Diff</button>
+      <button type="button" data-view="jwt" aria-selected="false">JWT-Decoder</button>
+      <button type="button" data-view="regex" aria-selected="false">Regex-Tester</button>
+      <button type="button" data-view="utils" aria-selected="false">Base64 · Hash · UUID · Cron</button>
+    </nav>
+
+    <div class="top-actions">
+      <button type="button" id="btnIO">Sammlung Import / Export</button>
+      <button type="button" id="btnPrivacy">Datenschutz &amp; Lizenz</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 1. API CLIENT -->
+    <section id="view-api">
+      <div class="api-grid">
+        <aside class="card stack">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Request-Sammlung</strong>
+            <button type="button" id="btnNewReq" class="btn-sm btn-pale">+ Neu</button>
+          </div>
+          <div id="reqList" class="stack" style="gap:7px"></div>
+        </aside>
+
+        <section class="card stack">
+          <div class="row" style="align-items:center">
+            <input id="reqName" type="text" placeholder="Name des Requests..." style="flex:2">
+            <button type="button" id="btnSaveReq" class="btn-pale" style="flex:0 0 auto">In Sammlung speichern</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="reqMethod" style="width:120px;font-weight:700">
+              <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+            </select>
+            <input id="reqUrl" type="text" class="mono" style="flex:1;min-width:240px" placeholder="https://api.beispiel.de/v1/items">
+            <button type="button" id="btnSendReq" class="btn-primary">Request senden ▶</button>
+          </div>
+
+          <div class="row">
+            <div>
+              <label class="lbl" for="reqHeaders">Header (je Zeile: Schlüssel: Wert)</label>
+              <textarea id="reqHeaders" class="mono" rows="4" placeholder="Accept: application/json&#10;Content-Type: application/json"></textarea>
+            </div>
+            <div>
+              <label class="lbl" for="reqBody">Request-Body (für POST/PUT/PATCH)</label>
+              <textarea id="reqBody" class="mono" rows="4" placeholder='{"name": "Beispiel"}'></textarea>
+            </div>
+          </div>
+
+          <hr class="divider">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <strong>Antwort</strong>
+            <div id="resMeta" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
+          <div id="corsHint" class="notice err" hidden></div>
+          <pre id="resBody" class="code-out">Noch kein Request gesendet. Klicke auf „Request senden ▶“.</pre>
+          <details id="resHeadersDetails" hidden>
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--sub)">Antwort-Header anzeigen</summary>
+            <pre id="resHeadersOut" class="code-out" style="margin-top:8px"></pre>
+          </details>
+        </section>
+      </div>
+    </section>
+
+    <!-- 2. JSON FORMATTER / TREE / DIFF -->
+    <section id="view-json" hidden>
+      <div class="card stack">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <strong>JSON Formatter, Tree Viewer &amp; Struktureller Diff</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" id="btnJsonPretty" class="btn-primary btn-sm">Formatieren (2 Spaces)</button>
+            <button type="button" id="btnJsonMin" class="btn-sm">Minifizieren</button>
+            <button type="button" id="btnJsonDiff" class="btn-pale btn-sm">A vs. B vergleichen (Diff)</button>
+            <button type="button" id="btnJsonCopy" class="btn-sm">JSON A kopieren</button>
+          </div>
+        </div>
+        <div id="jsonStatus"></div>
+        <div class="row">
+          <div>
+            <label class="lbl" for="jsonInputA">JSON A (Hauptdokument)</label>
+            <textarea id="jsonInputA" class="mono" rows="12"></textarea>
+          </div>
+          <div>
+            <label class="lbl" for="jsonInputB">JSON B (für Diff-Vergleich)</label>
+            <textarea id="jsonInputB" class="mono" rows="12"></textarea>
+          </div>
+        </div>
+        <div class="row">
+          <div class="card" style="box-shadow:none">
+            <div class="lbl">Interaktiver JSON-Baum (Dokument A)</div>
+            <div id="jsonTree" class="tree" style="max-height:320px;overflow:auto"></div>
+          </div>
+          <div class="card" style="box-shadow:none">
+            <div class="lbl">Struktureller Diff (A → B)</div>
+            <div id="jsonDiffOut" class="stack" style="gap:6px;max-height:320px;overflow:auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. JWT DECODER -->
+    <section id="view-jwt" hidden>
+      <div class="card stack">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <strong>JWT-Decoder (100 % clientseitig — Token verlässt nie den Browser)</strong>
+          <div id="jwtExpBadge"></div>
+        </div>
+        <div>
+          <label class="lbl" for="jwtInput">Encoded JWT (Header.Payload.Signature)</label>
+          <textarea id="jwtInput" class="mono" rows="3"></textarea>
+        </div>
+        <div class="row">
+          <div>
+            <div class="lbl">Header (dekodiert)</div>
+            <pre id="jwtHeaderOut" class="code-out"></pre>
+          </div>
+          <div>
+            <div class="lbl">Payload / Claims (dekodiert)</div>
+            <pre id="jwtPayloadOut" class="code-out"></pre>
+          </div>
+        </div>
+        <div id="jwtTimeInfo" class="notice"></div>
+      </div>
+    </section>
+
+    <!-- 4. REGEX TESTER -->
+    <section id="view-regex" hidden>
+      <div class="card stack">
+        <strong>Live Regex-Tester &amp; Capture Groups</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="rxPattern" type="text" class="mono" style="flex:3;min-width:220px" placeholder="Regulärer Ausdruck...">
+          <input id="rxFlags" type="text" class="mono" style="width:90px" value="gm" placeholder="Flags">
+          <span id="rxCount" class="badge">0 Treffer</span>
+        </div>
+        <div id="rxError" class="notice err" hidden></div>
+        <div class="row">
+          <div>
+            <label class="lbl" for="rxText">Test-Text</label>
+            <textarea id="rxText" class="mono" rows="8"></textarea>
+          </div>
+          <div>
+            <div class="lbl">Live-Markierung</div>
+            <pre id="rxHighlight" class="code-out" style="min-height:178px"></pre>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Treffer &amp; Capture Groups</div>
+          <div style="overflow-x:auto" id="rxTableWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. UTILITIES -->
+    <section id="view-utils" hidden>
+      <div class="row">
+        <div class="card stack">
+          <strong>Base64 (UTF-8)</strong>
+          <textarea id="b64Plain" class="mono" rows="3" placeholder="Klartext eingeben...">Hallo Entwickler-Team! Umlaute: äöüß €</textarea>
+          <div style="display:flex;gap:6px">
+            <button type="button" id="btnB64Enc" class="btn-primary btn-sm">Kodieren ↓</button>
+            <button type="button" id="btnB64Dec" class="btn-pale btn-sm">Dekodieren ↑</button>
+          </div>
+          <textarea id="b64Enc" class="mono" rows="3" placeholder="Base64-String..."></textarea>
+        </div>
+
+        <div class="card stack">
+          <strong>SHA-256 &amp; SHA-512 Hash (Web Crypto API)</strong>
+          <textarea id="hashInput" class="mono" rows="3" placeholder="Text zum Hashen...">DevWerk Local-First 2026</textarea>
+          <div>
+            <div class="lbl">SHA-256</div>
+            <pre id="hash256" class="code-out" style="padding:8px"></pre>
+          </div>
+          <div>
+            <div class="lbl">SHA-512</div>
+            <pre id="hash512" class="code-out" style="padding:8px"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <div class="card stack">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>UUID v4 Generator (crypto.randomUUID)</strong>
+            <button type="button" id="btnGenUuids" class="btn-primary btn-sm">5 neue UUIDs</button>
+          </div>
+          <pre id="uuidOut" class="code-out"></pre>
+        </div>
+
+        <div class="card stack">
+          <strong>Cron-Ausdruck-Erklärer (5 Felder)</strong>
+          <input id="cronInput" type="text" class="mono" value="30 8 * * 1-5" placeholder="Min Std Tag Mon Wochentag">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn-sm" data-cron="*/15 * * * *">Alle 15 Min</button>
+            <button type="button" class="btn-sm" data-cron="0 9 * * 1-5">Werktags 09:00</button>
+            <button type="button" class="btn-sm" data-cron="0 0 1 * *">1. des Monats</button>
+          </div>
+          <div id="cronOut" class="notice"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="legal">
+    <div>DevWerk · 100 % lokal im Browser (IndexedDB) · Web Crypto API · Zero-Dependency</div>
+    <div>MIT-Lizenz · Copyright 2026</div>
+  </footer>
+
+  <!-- IO DIALOG -->
+  <dialog id="ioDialog">
+    <div class="dlg-head">
+      <h2>Request-Sammlung Import / Export</h2>
+      <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+    <div class="dlg-body stack">
+      <button type="button" id="btnExportCol" class="btn-primary">Sammlung als JSON exportieren</button>
+      <hr class="divider">
+      <input type="file" id="colFileInput" accept=".json,application/json">
+      <div style="display:flex;gap:8px">
+        <button type="button" id="btnMergeCol" class="btn-primary">Zusammenführen (Merge)</button>
+        <button type="button" id="btnReplaceCol" class="btn-danger">Sammlung ersetzen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="privacyDialog">
+    <div class="dlg-head">
+      <h2>Datenschutz &amp; MIT-Lizenz</h2>
+      <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+    <div class="dlg-body stack" style="font-size:13.5px">
+      <p><strong>Local-First:</strong> JSON-Inspektion, JWT-Dekodierung, Regex, Base64, SHA-256/512 und Cron laufen vollständig offline im Browser. Nur der API-Client kontaktiert beim Klick auf „Senden“ die von dir angegebene Ziel-URL.</p>
+      <p><strong>Lizenz:</strong> MIT License — Copyright (c) 2026.</p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const uid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    // IndexedDB + fallback
+    const DB_NAME = "devwerk-db";
+    function openDB() {
+      return new Promise((res, rej) => {
+        if (!("indexedDB" in window)) return rej(new Error("no-idb"));
+        const r = indexedDB.open(DB_NAME, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("kv");
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+    }
+    async function dbGet(k) {
+      try {
+        const db = await openDB();
+        return await new Promise((res, rej) => {
+          const r = db.transaction("kv", "readonly").objectStore("kv").get(k);
+          r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+        });
+      } catch { try { return JSON.parse(localStorage.getItem(DB_NAME + ":" + k) || "null"); } catch { return null; } }
+    }
+    async function dbSet(k, v) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction("kv", "readwrite");
+          tx.objectStore("kv").put(v, k);
+          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        });
+      } catch { try { localStorage.setItem(DB_NAME + ":" + k, JSON.stringify(v)); } catch {} }
+    }
+
+    const SAMPLE_COLLECTION = [
+      { id: "req-1", name: "Beispiel: Öffentlicher JSON-Endpunkt", method: "GET", url: "https://jsonplaceholder.typicode.com/todos/1", headers: "Accept: application/json", body: "" },
+      { id: "req-2", name: "Beispiel: POST Payload testen", method: "POST", url: "https://jsonplaceholder.typicode.com/posts", headers: "Content-Type: application/json\nAccept: application/json", body: '{\n  "title": "DevWerk Test",\n  "body": "Hallo aus dem Browser",\n  "userId": 1\n}' },
+      { id: "req-3", name: "Lokaler Healthcheck (localhost)", method: "GET", url: "http://localhost:8080/health", headers: "Accept: application/json", body: "" }
+    ];
+
+    let state = { collection: [], activeReqId: null };
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("api-json-dev-workbench-sync") : null;
+    if (bc) {
+      bc.onmessage = async (ev) => {
+        if (ev.data && Array.isArray(ev.data.collection)) {
+          state.collection = ev.data.collection;
+          await dbSet("collection", state.collection);
+          renderReqList();
+        }
+      };
+    }
+
+    async function saveCollection() {
+      await dbSet("collection", state.collection);
+      if (bc) bc.postMessage({ collection: state.collection });
+    }
+
+    // --- Navigation ---
+    document.querySelectorAll("nav.tabs button").forEach(btn => btn.onclick = () => {
+      const v = btn.dataset.view;
+      ["api", "json", "jwt", "regex", "utils"].forEach(k => {
+        document.getElementById("view-" + k).hidden = k !== v;
+        const b = document.querySelector('nav.tabs button[data-view="' + k + '"]');
+        if (b) b.setAttribute("aria-selected", String(k === v));
+      });
+    });
+
+    // --- 1. API CLIENT ---
+    function renderReqList() {
+      const box = document.getElementById("reqList");
+      box.innerHTML = state.collection.map(r =>
+        '<div class="col-item' + (r.id === state.activeReqId ? " active" : "") + '" data-rid="' + esc(r.id) + '">' +
+          '<div style="min-width:0;flex:1">' +
+            '<span class="method-tag method-' + esc(r.method) + '">' + esc(r.method) + '</span> ' +
+            '<strong style="font-size:13px">' + esc(r.name) + '</strong>' +
+            '<div class="mono" style="font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.url) + '</div>' +
+          '</div>' +
+          '<button type="button" class="btn-sm" data-del-rid="' + esc(r.id) + '" title="Löschen">✕</button>' +
+        '</div>'
+      ).join("");
+      box.querySelectorAll("[data-rid]").forEach(el => el.onclick = (e) => {
+        const del = e.target.closest("[data-del-rid]");
+        if (del) {
+          e.stopPropagation();
+          state.collection = state.collection.filter(x => x.id !== del.dataset.delRid);
+          saveCollection();
+          renderReqList();
+          return;
+        }
+        loadReq(el.dataset.rid);
+      });
+    }
+
+    function loadReq(id) {
+      const r = state.collection.find(x => x.id === id);
+      if (!r) return;
+      state.activeReqId = r.id;
+      document.getElementById("reqName").value = r.name;
+      document.getElementById("reqMethod").value = r.method;
+      document.getElementById("reqUrl").value = r.url;
+      document.getElementById("reqHeaders").value = r.headers || "";
+      document.getElementById("reqBody").value = r.body || "";
+      renderReqList();
+    }
+
+    document.getElementById("btnNewReq").onclick = () => {
+      state.activeReqId = null;
+      document.getElementById("reqName").value = "Neuer Request";
+      document.getElementById("reqMethod").value = "GET";
+      document.getElementById("reqUrl").value = "";
+      document.getElementById("reqHeaders").value = "Accept: application/json";
+      document.getElementById("reqBody").value = "";
+      renderReqList();
+    };
+
+    document.getElementById("btnSaveReq").onclick = async () => {
+      const item = {
+        id: state.activeReqId || uid(),
+        name: document.getElementById("reqName").value.trim() || "Unbenannter Request",
+        method: document.getElementById("reqMethod").value,
+        url: document.getElementById("reqUrl").value.trim(),
+        headers: document.getElementById("reqHeaders").value,
+        body: document.getElementById("reqBody").value
+      };
+      const idx = state.collection.findIndex(x => x.id === item.id);
+      if (idx >= 0) state.collection[idx] = item; else state.collection.unshift(item);
+      state.activeReqId = item.id;
+      await saveCollection();
+      renderReqList();
+      showToast("Request in IndexedDB gespeichert");
+    };
+
+    document.getElementById("btnSendReq").onclick = async () => {
+      const url = document.getElementById("reqUrl").value.trim();
+      const method = document.getElementById("reqMethod").value;
+      if (!url) { showToast("Bitte eine Ziel-URL eingeben"); return; }
+      const headers = {};
+      document.getElementById("reqHeaders").value.split("\n").forEach(line => {
+        const i = line.indexOf(":");
+        if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+      });
+      const opts = { method, headers };
+      if (!["GET", "HEAD"].includes(method)) {
+        const b = document.getElementById("reqBody").value;
+        if (b) opts.body = b;
+      }
+      document.getElementById("corsHint").hidden = true;
+      document.getElementById("resBody").textContent = "Anfrage läuft...";
+      const t0 = performance.now();
+      try {
+        const resp = await fetch(url, opts);
+        const dt = Math.round(performance.now() - t0);
+        const text = await resp.text();
+        let formatted = text;
+        try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+        const okCls = resp.ok ? "ok" : "err";
+        document.getElementById("resMeta").innerHTML =
+          '<span class="badge ' + okCls + '">HTTP ' + resp.status + ' ' + esc(resp.statusText) + '</span>' +
+          '<span class="badge">' + dt + ' ms</span>' +
+          '<span class="badge">' + text.length + ' Bytes</span>';
+        document.getElementById("resBody").textContent = formatted || "(Leere Antwort)";
+        const hLines = [];
+        resp.headers.forEach((v, k) => hLines.push(k + ": " + v));
+        document.getElementById("resHeadersOut").textContent = hLines.join("\n") || "(Keine sichtbaren CORS-Header)";
+        document.getElementById("resHeadersDetails").hidden = false;
+      } catch (err) {
+        const dt = Math.round(performance.now() - t0);
+        document.getElementById("resMeta").innerHTML = '<span class="badge err">Netzwerk- / CORS-Fehler</span><span class="badge">' + dt + ' ms</span>';
+        document.getElementById("corsHint").innerHTML =
+          '<strong>CORS- / Netzwerk-Hinweis:</strong> Der Browser hat den direkten Zugriff blockiert oder der Host ist nicht erreichbar (' + esc(err.message) + '). ' +
+          'Prüfe, ob der Zielserver den Header <code class="mono">Access-Control-Allow-Origin</code> sendet oder teste gegen einen CORS-fähigen Endpunkt.';
+        document.getElementById("corsHint").hidden = false;
+        document.getElementById("resBody").textContent = String(err);
+      }
+    };
+
+    // --- 2. JSON FORMATTER, TREE & DIFF ---
+    function renderTreeNode(key, val) {
+      if (val !== null && typeof val === "object") {
+        const isArr = Array.isArray(val);
+        const entries = isArr ? val.map((v, i) => [String(i), v]) : Object.entries(val);
+        const summary = (key !== null ? '<span class="k-name">' + esc(key) + '</span>: ' : "") + (isArr ? "[" + entries.length + "]" : "{" + entries.length + "}");
+        return '<details open><summary>' + summary + '</summary>' + entries.map(([k, v]) => renderTreeNode(k, v)).join("") + '</details>';
+      }
+      const cls = typeof val === "string" ? "v-str" : (typeof val === "number" ? "v-num" : "v-bool");
+      const repr = typeof val === "string" ? '"' + esc(val) + '"' : esc(String(val));
+      return '<div class="tree-leaf">' + (key !== null ? '<span class="k-name">' + esc(key) + '</span>: ' : "") + '<span class="' + cls + '">' + repr + '</span></div>';
+    }
+
+    function diffJson(a, b, path = "$") {
+      const diffs = [];
+      if (a === b) return diffs;
+      if (typeof a !== typeof b || a === null || b === null || typeof a !== "object" || Array.isArray(a) !== Array.isArray(b)) {
+        diffs.push({ type: "chg", path, from: a, to: b });
+        return diffs;
+      }
+      const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+      for (const k of keys) {
+        const p = Array.isArray(a) ? (path + "[" + k + "]") : (path + "." + k);
+        if (!(k in a)) diffs.push({ type: "add", path: p, to: b[k] });
+        else if (!(k in b)) diffs.push({ type: "rem", path: p, from: a[k] });
+        else diffs.push(...diffJson(a[k], b[k], p));
+      }
+      return diffs;
+    }
+
+    function updateJsonViews(runDiff) {
+      const st = document.getElementById("jsonStatus");
+      try {
+        const parsedA = JSON.parse(document.getElementById("jsonInputA").value);
+        st.innerHTML = '<span class="badge ok">JSON A gültig</span>';
+        document.getElementById("jsonTree").innerHTML = renderTreeNode(null, parsedA);
+        if (runDiff) {
+          const parsedB = JSON.parse(document.getElementById("jsonInputB").value);
+          const diffs = diffJson(parsedA, parsedB);
+          document.getElementById("jsonDiffOut").innerHTML = diffs.length ? diffs.map(d => {
+            if (d.type === "add") return '<div class="diff-add">+ ' + esc(d.path) + ': ' + esc(JSON.stringify(d.to)) + '</div>';
+            if (d.type === "rem") return '<div class="diff-rem">- ' + esc(d.path) + ': ' + esc(JSON.stringify(d.from)) + '</div>';
+            return '<div class="diff-chg">~ ' + esc(d.path) + ': ' + esc(JSON.stringify(d.from)) + ' → ' + esc(JSON.stringify(d.to)) + '</div>';
+          }).join("") : '<div class="badge ok">Dokument A und B sind strukturell identisch.</div>';
+        }
+      } catch (e) {
+        st.innerHTML = '<span class="badge err">JSON-Fehler: ' + esc(e.message) + '</span>';
+      }
+    }
+    document.getElementById("btnJsonPretty").onclick = () => {
+      try { document.getElementById("jsonInputA").value = JSON.stringify(JSON.parse(document.getElementById("jsonInputA").value), null, 2); updateJsonViews(true); } catch (e) { updateJsonViews(false); }
+    };
+    document.getElementById("btnJsonMin").onclick = () => {
+      try { document.getElementById("jsonInputA").value = JSON.stringify(JSON.parse(document.getElementById("jsonInputA").value)); updateJsonViews(true); } catch (e) { updateJsonViews(false); }
+    };
+    document.getElementById("btnJsonDiff").onclick = () => updateJsonViews(true);
+    document.getElementById("btnJsonCopy").onclick = async () => {
+      try { await navigator.clipboard.writeText(document.getElementById("jsonInputA").value); showToast("JSON A kopiert"); } catch {}
+    };
+
+    // --- 3. JWT DECODER ---
+    function b64UrlToUtf8(str) {
+      const pad = str.length % 4 === 0 ? "" : "=".repeat(4 - (str.length % 4));
+      const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/") + pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+    function decodeJwt() {
+      const raw = document.getElementById("jwtInput").value.trim();
+      const parts = raw.split(".");
+      if (parts.length < 2) {
+        document.getElementById("jwtHeaderOut").textContent = "Ungültiges JWT-Format (erwartet Header.Payload.Signature)";
+        document.getElementById("jwtPayloadOut").textContent = "";
+        document.getElementById("jwtExpBadge").innerHTML = "";
+        return;
+      }
+      try {
+        const hdr = JSON.parse(b64UrlToUtf8(parts[0]));
+        const pay = JSON.parse(b64UrlToUtf8(parts[1]));
+        document.getElementById("jwtHeaderOut").textContent = JSON.stringify(hdr, null, 2);
+        document.getElementById("jwtPayloadOut").textContent = JSON.stringify(pay, null, 2);
+        const now = Math.floor(Date.now() / 1000);
+        const info = [];
+        if (pay.iat) info.push("Ausgestellt (iat): " + new Date(pay.iat * 1000).toLocaleString("de-DE"));
+        if (pay.exp) {
+          const valid = pay.exp > now;
+          document.getElementById("jwtExpBadge").innerHTML = valid
+            ? '<span class="badge ok">Gültig bis ' + new Date(pay.exp * 1000).toLocaleString("de-DE") + '</span>'
+            : '<span class="badge err">Abgelaufen seit ' + new Date(pay.exp * 1000).toLocaleString("de-DE") + '</span>';
+          info.push("Ablauf (exp): " + new Date(pay.exp * 1000).toLocaleString("de-DE"));
+        } else {
+          document.getElementById("jwtExpBadge").innerHTML = '<span class="badge warn">Kein exp-Claim</span>';
+        }
+        document.getElementById("jwtTimeInfo").textContent = info.join(" · ") || "Hinweis: Signaturprüfung erfordert den geheimen Schlüssel oder das öffentliche JWKS des Ausstellers.";
+      } catch (e) {
+        document.getElementById("jwtHeaderOut").textContent = "Dekodierungsfehler: " + e.message;
+      }
+    }
+    document.getElementById("jwtInput").oninput = decodeJwt;
+
+    // --- 4. REGEX TESTER ---
+    function runRegex() {
+      const pat = document.getElementById("rxPattern").value;
+      const flags = document.getElementById("rxFlags").value;
+      const txt = document.getElementById("rxText").value;
+      const errEl = document.getElementById("rxError");
+      errEl.hidden = true;
+      if (!pat) {
+        document.getElementById("rxHighlight").textContent = txt;
+        document.getElementById("rxCount").textContent = "0 Treffer";
+        document.getElementById("rxTableWrap").innerHTML = "";
+        return;
+      }
+      try {
+        const safeFlags = flags.includes("g") ? flags : (flags + "g");
+        const re = new RegExp(pat, safeFlags);
+        const matches = [];
+        let m, out = "", lastIdx = 0;
+        while ((m = re.exec(txt)) !== null) {
+          matches.push(m);
+          out += esc(txt.slice(lastIdx, m.index)) + '<mark class="rx-hit">' + esc(m[0]) + '</mark>';
+          lastIdx = m.index + m[0].length;
+          if (m[0].length === 0) re.lastIndex++;
+          if (matches.length > 500) break;
+        }
+        out += esc(txt.slice(lastIdx));
+        document.getElementById("rxHighlight").innerHTML = out;
+        document.getElementById("rxCount").textContent = matches.length + " Treffer";
+        document.getElementById("rxTableWrap").innerHTML = matches.length ? (
+          '<table><thead><tr><th>#</th><th>Index</th><th>Treffer</th><th>Capture Groups</th></tr></thead><tbody>' +
+          matches.map((x, i) => '<tr><td>' + (i + 1) + '</td><td>' + x.index + '</td><td>' + esc(x[0]) + '</td><td>' + esc(x.slice(1).join(" | ") || "—") + '</td></tr>').join("") +
+          '</tbody></table>'
+        ) : '<div style="color:var(--sub);font-size:13px">Keine Treffer.</div>';
+      } catch (e) {
+        errEl.textContent = "Regex-Fehler: " + e.message;
+        errEl.hidden = false;
+      }
+    }
+    ["rxPattern", "rxFlags", "rxText"].forEach(id => document.getElementById(id).oninput = runRegex);
+
+    // --- 5. UTILS (Base64, SHA-256/512, UUID, Cron) ---
+    document.getElementById("btnB64Enc").onclick = () => {
+      const bytes = new TextEncoder().encode(document.getElementById("b64Plain").value);
+      let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+      document.getElementById("b64Enc").value = btoa(bin);
+    };
+    document.getElementById("btnB64Dec").onclick = () => {
+      try {
+        const bin = atob(document.getElementById("b64Enc").value.trim());
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        document.getElementById("b64Plain").value = new TextDecoder().decode(bytes);
+      } catch { showToast("Ungültiger Base64-String"); }
+    };
+
+    async function updateHashes() {
+      const data = new TextEncoder().encode(document.getElementById("hashInput").value);
+      const toHex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+      const [h256, h512] = await Promise.all([
+        crypto.subtle.digest("SHA-256", data),
+        crypto.subtle.digest("SHA-512", data)
+      ]);
+      document.getElementById("hash256").textContent = toHex(h256);
+      document.getElementById("hash512").textContent = toHex(h512);
+    }
+    document.getElementById("hashInput").oninput = updateHashes;
+
+    function genUuids() {
+      document.getElementById("uuidOut").textContent = Array.from({ length: 5 }, () => uid()).join("\n");
+    }
+    document.getElementById("btnGenUuids").onclick = genUuids;
+
+    function explainCron() {
+      const raw = document.getElementById("cronInput").value.trim();
+      const parts = raw.split(/\s+/);
+      const out = document.getElementById("cronOut");
+      if (parts.length !== 5) { out.textContent = "Erwartet 5 Felder: Minute Stunde Tag Monat Wochentag"; return; }
+      const [min, hr, dom, mon, dow] = parts;
+      const dowNames = { "0": "So", "1": "Mo", "2": "Di", "3": "Mi", "4": "Do", "5": "Fr", "6": "Sa", "7": "So", "1-5": "Montag bis Freitag" };
+      const minTxt = min === "*" ? "jede Minute" : (min.startsWith("*/") ? "alle " + min.slice(2) + " Minuten" : "Minute " + min);
+      const hrTxt = hr === "*" ? "jede Stunde" : (hr.startsWith("*/") ? "alle " + hr.slice(2) + " Stunden" : "um " + hr.padStart(2, "0") + ":" + (min.match(/^\d+$/) ? min.padStart(2, "0") : "00") + " Uhr");
+      const domTxt = dom === "*" ? "" : (", am " + dom + ". Tag des Monats");
+      const monTxt = mon === "*" ? "" : (", im Monat " + mon);
+      const dowTxt = dow === "*" ? "" : (", an " + (dowNames[dow] || ("Wochentag " + dow)));
+      out.textContent = "Ausführung: " + (hr !== "*" && min.match(/^\d+$/) ? hrTxt : (minTxt + ", " + hrTxt)) + domTxt + monTxt + dowTxt + ".";
+    }
+    document.getElementById("cronInput").oninput = explainCron;
+    document.querySelectorAll("[data-cron]").forEach(b => b.onclick = () => { document.getElementById("cronInput").value = b.dataset.cron; explainCron(); });
+
+    // IO & Privacy
+    document.getElementById("btnIO").onclick = () => document.getElementById("ioDialog").showModal();
+    document.getElementById("btnPrivacy").onclick = () => document.getElementById("privacyDialog").showModal();
+    document.getElementById("btnExportCol").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ collection: state.collection }, null, 2)], { type: "application/json" }));
+      a.download = "devwerk-sammlung.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      showToast("Sammlung exportiert");
+    };
+    async function importCol(replace) {
+      const f = document.getElementById("colFileInput").files[0];
+      if (!f) return;
+      try {
+        const d = JSON.parse(await f.text());
+        const list = Array.isArray(d.collection) ? d.collection : (Array.isArray(d) ? d : []);
+        if (replace) state.collection = list;
+        else {
+          const ids = new Set(state.collection.map(x => x.id));
+          list.forEach(x => { if (x && x.id && !ids.has(x.id)) state.collection.push(x); });
+        }
+        await saveCollection();
+        renderReqList();
+        document.getElementById("ioDialog").close();
+        showToast("Sammlung aktualisiert");
+      } catch { showToast("Ungültige JSON-Datei"); }
+    }
+    document.getElementById("btnMergeCol").onclick = () => importCol(false);
+    document.getElementById("btnReplaceCol").onclick = () => importCol(true);
+
+    // --- Init with realistic sample data ---
+    async function init() {
+      const saved = await dbGet("collection");
+      state.collection = (Array.isArray(saved) && saved.length) ? saved : SAMPLE_COLLECTION;
+      renderReqList();
+      if (state.collection[0]) loadReq(state.collection[0].id);
+
+      document.getElementById("jsonInputA").value = JSON.stringify({
+        service: "kunden-api", version: "2.4.0", region: "eu-central",
+        features: { webhooks: true, rateLimit: 1200 },
+        maintainers: ["Lena M.", "Tobias K."]
+      }, null, 2);
+      document.getElementById("jsonInputB").value = JSON.stringify({
+        service: "kunden-api", version: "2.5.0", region: "eu-central",
+        features: { webhooks: true, rateLimit: 2400, auditLog: true },
+        maintainers: ["Lena M.", "Tobias K.", "Mark Z."]
+      }, null, 2);
+      updateJsonViews(true);
+
+      // Sample JWT (valid until 2029)
+      const b64u = (o) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      document.getElementById("jwtInput").value =
+        b64u({ alg: "HS256", typ: "JWT" }) + "." +
+        b64u({ sub: "usr_4821", name: "Mark Zimmermann", role: "architect", iat: 1766131200, exp: 1892361600 }) +
+        ".beispiel_signatur_lokal";
+      decodeJwt();
+
+      document.getElementById("rxPattern").value = "([a-z0-9._%+-]+)@([a-z0-9.-]+\\.[a-z]{2,})";
+      document.getElementById("rxText").value = "Kontakt: team@beispiel-firma.de\nSupport: hilfe.technik@karlsruhe-dev.de\nKeine Mail: info@lokal";
+      runRegex();
+
+      document.getElementById("btnB64Enc").click();
+      updateHashes();
+      genUuids();
+      explainCron();
+    }
+    init();
+  
+  /* ===== Progressive WebMCP Adapter (W3C toolManager + Chrome modelContext) ===== */
+  (function registerWebMcpTools() {
+    const tools = [
+      {
+        name: "format_json",
+        title: "JSON validieren und formatieren",
+        description: "Prüft einen JSON-String lokal und liefert ihn sauber formatiert zurück.",
+        inputSchema: { type: "object", required: ["input"], properties: { input: { type: "string" }, spaces: { type: "number" } } },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async (args = {}) => {
+          try {
+            const parsed = JSON.parse(String(args.input || ""));
+            return { valid: true, formatted: JSON.stringify(parsed, null, Math.min(8, Math.max(0, Number(args.spaces) || 2))) };
+          } catch (e) {
+            return { valid: false, error: e.message };
+          }
+        }
+      },
+      {
+        name: "decode_jwt",
+        title: "JWT lokal dekodieren",
+        description: "Dekodiert Header und Payload eines JWT rein lokal ohne Netzwerkanfrage.",
+        inputSchema: { type: "object", required: ["token"], properties: { token: { type: "string" } } },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async (args = {}) => {
+          const parts = String(args.token || "").trim().split(".");
+          if (parts.length < 2) return { valid: false, error: "Ungültiges JWT-Format" };
+          try {
+            const header = JSON.parse(typeof b64UrlToUtf8 === "function" ? b64UrlToUtf8(parts[0]) : atob(parts[0].replace(/-/g, "+").replace(/_/g, "/")));
+            const payload = JSON.parse(typeof b64UrlToUtf8 === "function" ? b64UrlToUtf8(parts[1]) : atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+            return { valid: true, header, payload };
+          } catch (e) {
+            return { valid: false, error: e.message };
+          }
+        }
+      },
+      {
+        name: "test_regex",
+        title: "Regulären Ausdruck testen",
+        description: "Testet ein Regex-Muster gegen einen Beispieltext und gibt alle Treffer zurück.",
+        inputSchema: { type: "object", required: ["pattern", "text"], properties: { pattern: { type: "string" }, flags: { type: "string" }, text: { type: "string" } } },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async (args = {}) => {
+          try {
+            const rx = new RegExp(String(args.pattern || ""), String(args.flags || "g"));
+            const text = String(args.text || "");
+            const matches = [];
+            let m;
+            if (rx.global) {
+              while ((m = rx.exec(text)) !== null && matches.length < 200) {
+                matches.push({ match: m[0], index: m.index, groups: m.slice(1) });
+                if (m[0] === "") rx.lastIndex++;
+              }
+            } else {
+              m = rx.exec(text);
+              if (m) matches.push({ match: m[0], index: m.index, groups: m.slice(1) });
+            }
+            return { valid: true, count: matches.length, matches };
+          } catch (e) {
+            return { valid: false, error: e.message };
+          }
+        }
+      }
+    ];
+    try {
+      Object.defineProperty(window, "__WEBMCP_TOOLS__", {
+        value: Object.freeze(tools.map(t => Object.freeze({
+          app: "api-json-dev-workbench",
+          name: t.name,
+          title: t.title,
+          description: t.description,
+          inputSchema: t.inputSchema,
+          annotations: t.annotations
+        }))),
+        writable: false,
+        configurable: true
+      });
+    } catch (_) {}
+    for (const t of tools) {
+      try {
+        if (typeof window !== "undefined" && window.toolManager && typeof window.toolManager.registerTool === "function") {
+          window.toolManager.registerTool({
+            name: t.name,
+            naturalLanguageProperties: {
+              title: t.title,
+              description: t.description,
+              inputSchema: t.inputSchema,
+              annotations: t.annotations
+            },
+            execute: t.execute
+          });
+        }
+      } catch (_) {}
+      try {
+        if (typeof document !== "undefined" && document.modelContext && typeof document.modelContext.registerTool === "function") {
+          document.modelContext.registerTool({
+            name: t.name,
+            description: t.description,
+            inputSchema: t.inputSchema,
+            annotations: t.annotations,
+            execute: t.execute
+          });
+        }
+      } catch (_) {}
+    }
+  })();
+
+})();
+  </script>
+</body>
+</html>
