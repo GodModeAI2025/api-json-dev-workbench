@@ -35,3 +35,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Vorlagen enthalten nur Name, Methode, Kennung und bereinigte URL. Prüfe alte gespeicherte Sammlungen vor dem Umstieg. Erst die Sendeschaltfläche initiiert eine HTTP-Anfrage. Der Server muss CORS zulassen. Verwende keine produktiven Zugangsdaten in geteilten Vorlagen oder Links. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Neue Anfrage und Einrückung eindeutig benennen
+
+Neue Anfrage leert die Eingaben und fokussiert die URL. Die JSON-Formatierung benennt die Zahl der Leerzeichen.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
