@@ -296,7 +296,7 @@ mark{color:#241736!important;background:#ffe69a!important}
               <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
             </select>
             <input id="reqUrl" type="text" class="mono" style="flex:1;min-width:240px" placeholder="https://api.beispiel.de/v1/items">
-            <button type="button" id="btnSendReq" class="btn-primary">Request senden ▶</button>
+            <button type="button" id="btnSendReq" class="btn-primary">Anfrage senden ▶</button>
           </div>
 
           <div class="row">
@@ -316,7 +316,7 @@ mark{color:#241736!important;background:#ffe69a!important}
             <div id="resMeta" style="display:flex;gap:8px;flex-wrap:wrap"></div>
           </div>
           <div id="corsHint" class="notice err" hidden></div>
-          <pre id="resBody" class="code-out">Noch kein Request gesendet. Klicke auf „Request senden ▶“.</pre>
+          <pre id="resBody" class="code-out">Noch keine Anfrage gesendet. Klicke auf „Anfrage senden ▶“.</pre>
           <details id="resHeadersDetails" hidden>
             <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--sub)">Antwort-Header anzeigen</summary>
             <pre id="resHeadersOut" class="code-out" style="margin-top:8px"></pre>
@@ -332,7 +332,7 @@ mark{color:#241736!important;background:#ffe69a!important}
           <strong>JSON Formatter, Tree Viewer &amp; Struktureller Diff</strong>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" id="btnJsonPretty" class="btn-primary btn-sm">JSON formatieren (2 Leerzeichen)</button>
-            <button type="button" id="btnJsonMin" class="btn-sm">Minifizieren</button>
+            <button type="button" id="btnJsonMin" class="btn-sm">Überflüssige Leerzeichen entfernen</button>
             <button type="button" id="btnJsonDiff" class="btn-pale btn-sm">A vs. B vergleichen (Diff)</button>
             <button type="button" id="btnJsonCopy" class="btn-sm">JSON A kopieren</button>
           </div>
@@ -624,6 +624,17 @@ mark{color:#241736!important;background:#ffe69a!important}
       };
     }
 
+    // Lokale Dokumente können getrennte Nachrichtenkanäle haben.
+    if(location.protocol==="file:")setInterval(async()=>{
+      if(document.hidden)return;
+      const saved=await dbGet("collection");
+      if(!Array.isArray(saved))return;
+      const next=safeTemplates(saved);
+      protect(hasPrivateFields(saved));
+      if(JSON.stringify(next)!==JSON.stringify(state.collection)){
+        state.collection=next;renderReqList()
+      }
+    },900);
     async function saveCollection() {
       if(protectedCollection)return false;
       state.collection=safeTemplates(state.collection);
@@ -664,7 +675,7 @@ mark{color:#241736!important;background:#ffe69a!important}
             '<strong style="font-size:13px">' + esc(r.name) + '</strong>' +
             '<div class="mono" style="font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.url) + '</div>' +
           '</div>' +
-          '<button type="button" class="btn-sm" data-del-rid="' + esc(r.id) + '" title="Löschen">✕</button>' +
+          '<button type="button" class="btn-sm" data-del-rid="' + esc(r.id) + '" title="Vorlage „'+esc(r.name)+'“ löschen" >✕</button>' +
         '</div>'
       ).join("");
       box.querySelectorAll("[data-rid]").forEach(el => el.onclick = (e) => {
@@ -672,19 +683,70 @@ mark{color:#241736!important;background:#ffe69a!important}
         if (del) {
           e.stopPropagation();
           if(protectedCollection)return showToast("Zuerst über die ältere Sammlung entscheiden.");
-          if(!confirm("Diese Vorlage löschen?"))return;
-          state.collection = state.collection.filter(x => x.id !== del.dataset.delRid);
-          saveCollection();
-          renderReqList();
+          const selected=state.collection.find(x=>x.id===del.dataset.delRid);
+          if(selected&&confirm("Vorlage „"+selected.name+"“ löschen?"))changeTemplate(selected,selected,true);
           return;
         }
         loadReq(el.dataset.rid);
       });
     }
 
+    let editingTemplate=null;
+    // Nur bereits bereinigte, explizit zulässige Felder verarbeiten.
+    async function changeTemplate(item,base,remove=false,choice=null){
+      if(protectedCollection)return showToast("Bitte erst über die ältere Sammlung entscheiden.");
+      let db,problem="",decision,output;
+      try{
+        db=await openDB();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction("kv","readwrite"),store=tx.objectStore("kv");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          store.get("collection").onsuccess=e=>{
+            const saved=e.target.result;
+            if(localStorage.getItem(DB_NAME+":collection:recovery")||saved&&hasPrivateFields(saved)){
+              problem="Älteren Stand zuerst neu laden und prüfen.";return
+            }
+            const list=safeTemplates(saved||SAMPLE_COLLECTION),index=list.findIndex(x=>x.id===item.id),latest=list[index];
+            if(base&&!latest){problem="Vorlage inzwischen gelöscht. Eingaben bleiben im Editor. Erneut speichern legt eine neue Vorlage an.";editingTemplate=null;state.activeReqId=null;return}
+            const changes=base?["name","url","method"].filter(k=>base[k]!==item[k]):[];
+            const conflicts=base?changes.filter(k=>base[k]!==latest[k]&&latest[k]!==item[k]):[];
+            if(remove){
+              if(!latest||JSON.stringify(base)!==JSON.stringify(latest)){problem="Vorlage wurde geändert. Bitte nochmals öffnen.";return}
+              list.splice(index,1)
+            }else if(!base)list.unshift(item);
+            else{
+              if(conflicts.length&&choice?.compared!==JSON.stringify(latest)){
+                decision={compared:JSON.stringify(latest),fields:conflicts};return
+              }
+              for(const k of changes)if(!conflicts.includes(k)||choice?.overwrite)latest[k]=item[k]
+            }
+            output=list;store.put(output,"collection")
+          }
+        })
+      }catch{writeResult(false);return}
+      finally{db?.close()}
+      if(problem)return showToast(problem);
+      if(decision){
+        const names={url:"Pfad",name:"Name",method:"Methode"};
+        const value=prompt("Parallel geändert · "+decision.fields.map(k=>names[k]).join(", ")+". 1 = gespeicherte Werte, 2 = eigene Eingaben. Abbrechen behält die Eingaben ohne Speichern.");
+        if(!["1","2"].includes(value))return;
+        return changeTemplate(item,base,false,{...decision,overwrite:value==="2"})
+      }
+      state.collection=output;
+      if(!remove){
+        state.activeReqId=item.id;
+        editingTemplate=structuredClone(output.find(x=>x.id===item.id));
+        document.getElementById("reqName").value=editingTemplate.name;
+        document.getElementById("reqMethod").value=editingTemplate.method;
+        if(editingTemplate.url!==item.url)document.getElementById("reqUrl").value=editingTemplate.url
+      }
+      writeResult(true);renderReqList();bc?.postMessage({refresh:true});
+      showToast(remove?"Vorlage gelöscht":"Vorlage lokal gespeichert")
+    }
     function loadReq(id) {
       const r = state.collection.find(x => x.id === id);
       if (!r) return;
+      editingTemplate=structuredClone(r);
       state.activeReqId = r.id;
       document.getElementById("reqName").value = r.name;
       document.getElementById("reqMethod").value = r.method;
@@ -695,7 +757,7 @@ mark{color:#241736!important;background:#ffe69a!important}
     }
 
     document.getElementById("btnNewReq").onclick = () => {
-      state.activeReqId = null;
+      editingTemplate=null;state.activeReqId = null;
       document.getElementById("reqName").value = "Neue Anfrage";
       document.getElementById("reqMethod").value = "GET";
       document.getElementById("reqUrl").value = "";
@@ -716,12 +778,7 @@ mark{color:#241736!important;background:#ffe69a!important}
       };
       if(!confirm("Nur Name, Methode und URL ohne Parameter sichern? Auch der Pfad und der Name müssen frei von Geheimnissen sein."))return;
       try{Object.assign(item,template(item))}catch{showToast("Ungültige Vorlage");return}
-      const idx = state.collection.findIndex(x => x.id === item.id);
-      if (idx >= 0) state.collection[idx] = item; else state.collection.unshift(item);
-      state.activeReqId = item.id;
-      const ok=await saveCollection();
-      renderReqList();
-      if(ok!==false)showToast("Vorlage lokal gespeichert");
+      await changeTemplate(template(item),editingTemplate);
     };
 
     let request;
@@ -775,7 +832,7 @@ mark{color:#241736!important;background:#ffe69a!important}
           document.getElementById("corsHint").hidden=true;
           document.getElementById("resMeta").textContent="Abgebrochen";
         }
-      }finally{clearTimeout(timeout);request=null;this.textContent="Request senden"}
+      }finally{clearTimeout(timeout);request=null;this.textContent="Anfrage senden"}
     };
 
     // --- 2. JSON FORMATTER, TREE & DIFF ---

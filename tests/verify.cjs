@@ -110,6 +110,9 @@ async function main(engine){
  const cancelled=legacy.waitForEvent('dialog')
  await legacy.click('#migrate');await cancelled;assert.ok(await legacy.isVisible('#migrate'))
  legacy.removeAllListeners('dialog');legacy.on('dialog',d=>d.accept())
+ const privateCopy=legacy.waitForEvent('download')
+ await legacy.click('#privateExport')
+ assert.match(fs.readFileSync(await (await privateCopy).path(),'utf8'),/SECRET/)
  await legacy.click('#migrate');await legacy.waitForSelector('#legacy',{state:'hidden'})
  assert.doesNotMatch(await legacy.evaluate(async()=>JSON.stringify(await testApi.dbGet('collection'))),/SECRET/)
  await legacy.context().close()
@@ -120,6 +123,24 @@ async function main(engine){
  assert.doesNotMatch(JSON.stringify(await p.evaluate(()=>testApi.state.collection)),/fixture/)
  assert.equal(await val('#reqUrl'),'http://127.0.0.1:8000/test')
  assert.deepEqual(await p.evaluate(()=>testApi.diffJson({a:null},{a:'null',b:null}).map(d=>d.type)),['chg','add'])
+ const left=await page(),right=await page('',left.context())
+ for(const t of [left,right]){
+  t.removeAllListeners('dialog');t.on('dialog',d=>d.accept())
+  await t.locator('[data-rid]').first().click()
+ }
+ await left.fill('#reqName','Test A');await left.click('#btnSaveReq')
+ await left.waitForTimeout(500)
+ await right.fill('#reqUrl','http://127.0.0.1/test-B?x=VERTRAULICH')
+ await right.click('#btnSaveReq')
+ for(const t of [left,right]){
+  await t.waitForFunction(()=>testApi.state.collection.some(x=>x.name==='Test A'&&x.url==='http://127.0.0.1/test-B'))
+  await t.reload()
+  await t.waitForFunction(()=>testApi.state.collection.some(x=>x.name==='Test A'&&x.url==='http://127.0.0.1/test-B'))
+  await t.click('#btnNewReq');await t.fill('#reqName',t===left?'Links':'Rechts');await t.fill('#reqUrl','http://127.0.0.1/')
+ }
+ await Promise.all([left,right].map(t=>t.click('#btnSaveReq')))
+ for(const t of [left,right])await t.waitForFunction(()=>testApi.state.collection.filter(x=>['Links','Rechts'].includes(x.name)).length===2)
+ await left.context().close()
  const server=require('node:http').createServer((req,res)=>{
    if(req.url!=='/cors')res.setHeader('Access-Control-Allow-Origin','*')
    if(req.url==='/slow')return
