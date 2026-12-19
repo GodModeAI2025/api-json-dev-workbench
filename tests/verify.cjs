@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='dbSet,state,template,diffJson'
+const hooks='dbGet,dbSet,state,template,diffJson'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -98,6 +98,19 @@ async function main(engine){
  await click('[data-view=utils]');await fill('#b64Plain','Über 🧪');await click('#btnB64Enc');await fill('#b64Plain','');await click('#btnB64Dec');assert.equal(await val('#b64Plain'),'Über 🧪')
  await fill('#hashInput','abc');await p.waitForFunction(()=>document.querySelector('#hash256').textContent.startsWith('ba7816bf'))
  assert.equal((await txt('#hash512')).length,128);await click('#btnGenUuids');assert.match(await txt('#uuidOut'),/^[a-f0-9-]{36}/)
+ await fill('#cronInput','0 8,14 * * 1-5');assert.match(await txt('#cronOut'),/08:00, 14:00 Uhr.*Montag bis Freitag/)
+ await fill('#cronInput','0,30 8-10/2 * * 1,3');assert.match(await txt('#cronOut'),/08:00, 08:30, 10:00, 10:30.*Montag, Mittwoch/)
+ const legacy=await page()
+ await legacy.evaluate(()=>testApi.dbSet('collection',[{id:'one',method:'POST',url:'https://example.invalid/safe?value=SECRET',name:'Probe',headers:'Authorization: SECRET',body:'SECRET'}]))
+ await legacy.reload();await legacy.waitForSelector('#migrate')
+ assert.doesNotMatch(await legacy.evaluate(()=>JSON.stringify([testApi.state.collection,...Array.from(document.querySelectorAll('input,textarea'),x=>x.value)])),/SECRET/)
+ assert.match(await legacy.evaluate(async()=>JSON.stringify(await testApi.dbGet('collection'))),/SECRET/)
+ const cancelled=legacy.waitForEvent('dialog')
+ await legacy.click('#migrate');await cancelled;assert.ok(await legacy.isVisible('#migrate'))
+ legacy.removeAllListeners('dialog');legacy.on('dialog',d=>d.accept())
+ await legacy.click('#migrate');await legacy.waitForSelector('#legacy',{state:'hidden'})
+ assert.doesNotMatch(await legacy.evaluate(async()=>JSON.stringify(await testApi.dbGet('collection'))),/SECRET/)
+ await legacy.context().close()
  await fill('#cronInput','90 * * * *');assert.match(await txt('#cronOut'),/Ungültig/)
  await click('[data-view=api]');await fill('#reqUrl','http://127.0.0.1:8000/test?key=fixture');await fill('#reqHeaders','Authorization: fixture')
  await fill('#reqBody','fixture');p.removeAllListeners('dialog');p.on('dialog',d=>d.accept());await click('#btnSaveReq')
