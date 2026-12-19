@@ -231,6 +231,12 @@
       .form-grid .full{grid-column:1/-1}
       .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
     }
+
+    button:disabled{cursor:not-allowed}
+    dialog [role=status].dialog-notice{display:block;position:sticky;top:0;z-index:5;overflow-wrap:anywhere;padding:10px 14px;background:#302651;color:#fff}
+    summary{cursor:pointer;min-height:44px;padding-block:10px}
+    @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
+mark{color:#241736!important;background:#ffe69a!important}
   </style>
 </head>
 <body>
@@ -264,6 +270,12 @@
   <main class="wrap">
     <!-- 1. API CLIENT -->
     <section id="view-api">
+      <aside class="notice" id="legacy" hidden>
+        <strong>Ältere Sammlung geschützt</strong>
+        <p>Frühere Vorlagen können Zugangsdaten, Anfragetexte oder URL-Parameter enthalten. Diese Angaben werden weder angezeigt noch im Tab-Verbund geteilt. Bis zur Entscheidung bleibt die gespeicherte Sammlung unverändert. Auch Namen und Pfade sollten frei von Geheimnissen sein.</p>
+        <button id="privateExport" type="button">Private Originaldatei lokal sichern</button>
+        <button id="migrate" type="button">Gespeicherte Sammlung bereinigen</button>
+      </aside>
       <div class="api-grid">
         <aside class="card stack">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -280,7 +292,7 @@
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <select id="reqMethod" style="width:120px;font-weight:700">
+            <select id="reqMethod" aria-label="HTTP-Methode" style="width:120px;font-weight:700">
               <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
             </select>
             <input id="reqUrl" type="text" class="mono" style="flex:1;min-width:240px" placeholder="https://api.beispiel.de/v1/items">
@@ -465,9 +477,9 @@
     <div class="dlg-body stack">
       <button type="button" id="btnExportCol" class="btn-primary">Sammlung als JSON exportieren</button>
       <hr class="divider">
-      <input type="file" id="colFileInput" accept=".json,application/json">
+      <input type="file" id="colFileInput" aria-label="Sammlung als JSON auswählen" accept=".json,application/json">
       <div style="display:flex;gap:8px">
-        <button type="button" id="btnMergeCol" class="btn-primary">Zusammenführen (Merge)</button>
+        <button type="button" id="btnMergeCol" class="btn-primary">Zusammenführen</button>
         <button type="button" id="btnReplaceCol" class="btn-danger">Sammlung ersetzen</button>
       </div>
     </div>
@@ -493,6 +505,15 @@
     const uid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     function showToast(msg) {
+      const dialog=document.querySelector("dialog[open]");
+      if(dialog){
+        let box=dialog.querySelector(".dialog-notice");
+        if(!box){
+          box=document.createElement("div");box.className="dialog-notice";box.setAttribute("role","status");dialog.prepend(box)
+        }
+        box.textContent=msg;clearTimeout(box._timer);box._timer=setTimeout(()=>box.remove(),4500)
+      }
+
       const el = document.getElementById("toast");
       el.textContent = msg; el.classList.add("show");
       clearTimeout(showToast._t);
@@ -570,20 +591,44 @@
     ];
 
     let state = { collection: [], activeReqId: null };
+    let protectedCollection=false;
+    const safeTemplates=rows=>rows.flatMap(row=>{try{return [template(row)]}catch{return []}});
+    function protect(value){
+      protectedCollection=value;document.getElementById("legacy").hidden=!value;
+      for(const id of ["btnSaveReq","btnMergeCol","btnReplaceCol"])document.getElementById(id).disabled=value
+    }
+    document.getElementById("privateExport").onclick=async()=>{
+      if(!confirm("Die Originaldatei kann Geheimnisse im Klartext enthalten. Nur an einem geschützten Ort sichern. Herunterladen?"))return;
+      const raw=await dbGet("collection");
+      const a=document.createElement("a");a.download="private-originale.json";
+      a.href=URL.createObjectURL(new Blob([JSON.stringify({collection:raw})],{type:"application/json"}));
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+    };
+    document.getElementById("migrate").onclick=async()=>{
+      const saved=await dbGet("collection");
+      if(!Array.isArray(saved))return showToast("Sammlung konnte nicht gelesen werden.");
+      const cleaned=safeTemplates(saved);
+      if(!confirm("Gespeicherte Header, Anfrageinhalte und URL-Parameter entfernen? "+(saved.length-cleaned.length)+" ungültige Einträge entfallen. Vorher das Original sichern."))return;
+      if(!await dbSet("collection",cleaned))return;
+      state.collection=cleaned;protect(false);renderReqList();
+      bc?.postMessage({refresh:true});showToast("Bereinigte Sammlung gespeichert.")
+    };
     const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("api-json-dev-workbench-sync") : null;
     if (bc) {
       bc.onmessage = async (ev) => {
-        if (ev.data && Array.isArray(ev.data.collection)) {
-          state.collection = ev.data.collection;
-          await dbSet("collection", state.collection);
-          renderReqList();
+        if(ev.data?.refresh||Array.isArray(ev.data?.collection)){
+          const data=await dbGet("collection");
+          if(!Array.isArray(data))return;
+          state.collection=safeTemplates(data);protect(hasPrivateFields(data));renderReqList()
         }
       };
     }
 
     async function saveCollection() {
+      if(protectedCollection)return false;
+      state.collection=safeTemplates(state.collection);
       if(!await dbSet("collection",state.collection))return false;
-      if (bc) bc.postMessage({ collection: state.collection });
+      bc?.postMessage({refresh:true});return true
     }
 
     // --- Navigation ---
@@ -597,6 +642,14 @@
     });
 
     // --- 1. API CLIENT ---
+    function hasPrivateFields(list){
+      return list.some(row=>{
+        try{
+          const safe=template(row);
+          return row.headers||row.body||row.url!==safe.url||Object.keys(row).some(k=>!Object.hasOwn(safe,k))
+        }catch{return true}
+      })
+    }
     function template(r){
       if(!r?.id||typeof r.name!=="string"||!["GET","POST","PUT","PATCH","HEAD","DELETE","OPTIONS"].includes(r.method))throw Error();
       const u=new URL(r.url);if(!["http:","https:"].includes(u.protocol))throw Error();
@@ -618,6 +671,8 @@
         const del = e.target.closest("[data-del-rid]");
         if (del) {
           e.stopPropagation();
+          if(protectedCollection)return showToast("Zuerst über die ältere Sammlung entscheiden.");
+          if(!confirm("Diese Vorlage löschen?"))return;
           state.collection = state.collection.filter(x => x.id !== del.dataset.delRid);
           saveCollection();
           renderReqList();
@@ -755,6 +810,8 @@
 
     function updateJsonViews(runDiff) {
       const st = document.getElementById("jsonStatus");
+      document.getElementById("jsonTree").replaceChildren();
+      document.getElementById("jsonDiffOut").replaceChildren();
       try {
         const parsedA = JSON.parse(document.getElementById("jsonInputA").value);
         st.innerHTML = '<span class="badge ok">JSON A gültig</span>';
@@ -778,9 +835,11 @@
     document.getElementById("btnJsonMin").onclick = () => {
       try { document.getElementById("jsonInputA").value = JSON.stringify(JSON.parse(document.getElementById("jsonInputA").value)); updateJsonViews(true); } catch (e) { updateJsonViews(false); }
     };
-    document.getElementById("btnJsonDiff").onclick = () => updateJsonViews(true);
+    document.getElementById("btnJsonDiff").onclick = () => {
+      updateJsonViews(true);document.getElementById("jsonDiffOut").scrollIntoView({block:"nearest"})
+    };
     document.getElementById("btnJsonCopy").onclick = async () => {
-      try { await navigator.clipboard.writeText(document.getElementById("jsonInputA").value); showToast("JSON A kopiert"); } catch {}
+      try { await navigator.clipboard.writeText(document.getElementById("jsonInputA").value); showToast("JSON A kopiert"); } catch {showToast("Kopieren nicht möglich. JSON A markieren und manuell kopieren.")}
     };
 
     // --- 3. JWT DECODER ---
@@ -888,16 +947,18 @@
 
     // --- 5. UTILS (Base64, SHA-256/512, UUID, Cron) ---
     document.getElementById("btnB64Enc").onclick = () => {
+      if(!document.getElementById("b64Plain").value)return showToast("Zuerst Text eingeben.");
       const bytes = new TextEncoder().encode(document.getElementById("b64Plain").value);
       let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
       document.getElementById("b64Enc").value = btoa(bin);
     };
     document.getElementById("btnB64Dec").onclick = () => {
       try {
+        if(!document.getElementById("b64Enc").value.trim())return showToast("Zuerst Base64 eingeben.");
         const bin = atob(document.getElementById("b64Enc").value.trim());
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        document.getElementById("b64Plain").value = new TextDecoder().decode(bytes);
+        document.getElementById("b64Plain").value = new TextDecoder("utf-8",{fatal:true}).decode(bytes);
       } catch { showToast("Ungültiger Base64-String"); }
     };
 
@@ -929,14 +990,25 @@
         const max=[59,23,31,12,7][i],min=[0,0,1,1,0][i];
         return m[1]==='*'?!!m[2]:+m[1]<min||+m[1]>max||!!m[2]&&(+m[2]<+m[1]||+m[2]>max)
       }))){out.textContent="Ungültiger Cron-Ausdruck oder Wert außerhalb des Bereichs";return}
-      const [min, hr, dom, mon, dow] = parts;
-      const dowNames = { "0": "So", "1": "Mo", "2": "Di", "3": "Mi", "4": "Do", "5": "Fr", "6": "Sa", "7": "So", "1-5": "Montag bis Freitag" };
-      const minTxt = min === "*" ? "jede Minute" : (min.startsWith("*/") ? "alle " + min.slice(2) + " Minuten" : "Minute " + min);
-      const hrTxt = hr === "*" ? "jede Stunde" : (hr.startsWith("*/") ? "alle " + hr.slice(2) + " Stunden" : "um " + hr.padStart(2, "0") + ":" + (min.match(/^\d+$/) ? min.padStart(2, "0") : "00") + " Uhr");
-      const domTxt = dom === "*" ? "" : (", am " + dom + ". Tag des Monats");
-      const monTxt = mon === "*" ? "" : (", im Monat " + mon);
-      const dowTxt = dow === "*" ? "" : (", an " + (dowNames[dow] || ("Wochentag " + dow)));
-      out.textContent = "Ausführung: " + (hr !== "*" && min.match(/^\d+$/) ? hrTxt : (minTxt + ", " + hrTxt)) + domTxt + monTxt + dowTxt + ".";
+      const [minutes,hours,days,months,weekdays]=parts;
+      function expand(expr,min,max){
+        const values=new Set();
+        for(const term of expr.split(",")){
+          const [range,step]=term.split("/"),[lo,hi]=range.split("-");
+          const first=lo==="*"?min:Number(lo);
+          const last=hi?Number(hi):lo==="*"||step?max:first;
+          for(let x=first;x<=last;x+=Number(step||1))values.add(x)
+        }
+        return [...values].sort((a,b)=>a-b)
+      }
+      const hh=expand(hours,0,23),mm=expand(minutes,0,59);
+      const two=n=>String(n).padStart(2,"0");
+      const schedule=hh.length*mm.length<=24?hh.flatMap(h=>mm.map(m=>two(h)+":"+two(m))).join(", ")+" Uhr":
+        (hours==="*"?"Jede Stunde":"Stunden "+hh.join(", "))+" · "+(minutes==="*"?"jede Minute":"Minuten "+mm.join(", "));
+      const names=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
+      const wd=weekdays==="1-5"?"Montag bis Freitag":[...new Set(expand(weekdays,0,7).map(d=>names[d]))].join(", ");
+      const constraints=[days==="*"?"":"Monatstage "+expand(days,1,31).join(", "),weekdays==="*"?"":wd].filter(Boolean).join(" oder ");
+      out.textContent=[schedule,constraints||"täglich",months==="*"?"":"Monate "+expand(months,1,12).join(", ")].filter(Boolean).join(" · ")
     }
     document.getElementById("cronInput").oninput = explainCron;
     document.querySelectorAll("[data-cron]").forEach(b => b.onclick = () => { document.getElementById("cronInput").value = b.dataset.cron; explainCron(); });
@@ -954,7 +1026,7 @@
     };
     async function importCol(replace) {
       const f = document.getElementById("colFileInput").files[0];
-      if (!f) return;
+      if(!f)return showToast("Zuerst eine JSON-Sammlung wählen.");
       try {
         const d = JSON.parse(await f.text());
         const list=(d.collection??d).map(template);
@@ -977,7 +1049,8 @@
     // --- Init with realistic sample data ---
     async function init() {
       const saved = await dbGet("collection");
-      state.collection = Array.isArray(saved) ? saved : SAMPLE_COLLECTION;
+      protect(Array.isArray(saved)&&hasPrivateFields(saved));
+      state.collection=safeTemplates(Array.isArray(saved)?saved:SAMPLE_COLLECTION);
       renderReqList();
       if (state.collection[0]) loadReq(state.collection[0].id);
 
@@ -1027,8 +1100,8 @@
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
           : document.modelContext?.registerTool?.({name,...props,execute});
-        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
-      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+        Promise.resolve(registered).catch(()=>showToast("Browser-Werkzeug nicht verfügbar · "+name))
+      } catch {showToast("Browser-Werkzeug nicht verfügbar · "+name)}
     };
     register('check_json','JSON des Aufrufers auf gültige Syntax prüfen. Keine Inhalte zurückgeben.',async(input={})=>{try{JSON.parse(input.json);return {valid:true}}catch{return {valid:false}}},{json:{type:'string',maxLength:100000}});
   })();
@@ -1045,6 +1118,18 @@
         else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
       }
     };
+    for(const b of document.querySelectorAll("button[data-file]")){
+      const field=document.getElementById(b.dataset.file);
+      b.onclick=()=>{field.value="";field.click()};
+      field.addEventListener("cancel",()=>b.focus())
+    }
+    const hint=e=>{
+      const b=e.target.closest?.("button[aria-label]:not([title])");
+      if(b&&b.innerText.trim().length<4)b.title=b.getAttribute("aria-label")
+    };
+    document.addEventListener("focusin",hint);
+    document.addEventListener("pointerover",hint);
+    document.addEventListener("close",e=>e.target.querySelector?.(".dialog-notice")?.remove(),true);
     prepare(document);
     new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
     document.addEventListener('keydown',e=>{
