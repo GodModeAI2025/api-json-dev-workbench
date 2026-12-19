@@ -491,24 +491,58 @@
         r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
       });
     }
-    async function dbGet(k) {
-      try {
-        const db = await openDB();
-        return await new Promise((res, rej) => {
-          const r = db.transaction("kv", "readonly").objectStore("kv").get(k);
-          r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-        });
-      } catch { try { return JSON.parse(localStorage.getItem(DB_NAME + ":" + k) || "null"); } catch { return null; } }
+    let writeFailed=false;
+    function writeResult(ok){
+      writeFailed=!ok;
+      let el=document.getElementById("writeProblem");
+      if(ok){el?.remove();return true}
+      const status=document.getElementById("saveStatus");
+      if(status){status.className="pill";status.textContent="Nicht gespeichert"}
+      if(!el){
+        el=document.createElement("div");el.id="writeProblem";el.setAttribute("role","alert");
+        el.style.cssText="padding:10px 16px;background:#711c3b;color:white;overflow-wrap:anywhere";
+        el.textContent="Speichern fehlgeschlagen. Diesen Tab offen lassen und die Daten vor dem Schließen sichern.";
+        document.body.prepend(el)
+      }
+      return false
     }
-    async function dbSet(k, v) {
-      try {
-        const db = await openDB();
-        await new Promise((res, rej) => {
-          const tx = db.transaction("kv", "readwrite");
-          tx.objectStore("kv").put(v, k);
-          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
+    async function dbSet(key,data){
+      const backup=DB_NAME+":"+key,recovery=backup+":recovery";
+      let db,old;
+      try{old=localStorage.getItem(recovery)}catch{}
+      try{
+        db=await openDB();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction("kv","readwrite");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          tx.objectStore("kv").put(data,key)
         });
-      } catch { try { localStorage.setItem(DB_NAME + ":" + k, JSON.stringify(v)); } catch {} }
+        try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
+        return writeResult(true)
+      }catch{
+        try{
+          localStorage.setItem(recovery,JSON.stringify(data));
+          return writeResult(true)
+        }catch{return writeResult(false)}
+      }finally{db?.close()}
+    }
+    async function dbGet(key){
+      const backup=DB_NAME+":"+key;
+      try{
+        const pending=localStorage.getItem(backup+":recovery");
+        if(pending!==null)return JSON.parse(pending)
+      }catch{}
+      let db;
+      try{
+        db=await openDB();
+        const value=await new Promise((resolve,reject)=>{
+          const r=db.transaction("kv","readonly").objectStore("kv").get(key);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
+        });
+        if(value!=null)return value
+      }catch{}finally{db?.close()}
+      try{return JSON.parse(localStorage.getItem(backup))}catch{return null}
     }
 
     const SAMPLE_COLLECTION = [
@@ -530,7 +564,7 @@
     }
 
     async function saveCollection() {
-      await dbSet("collection", state.collection);
+      if(!await dbSet("collection",state.collection))return false;
       if (bc) bc.postMessage({ collection: state.collection });
     }
 
@@ -612,9 +646,9 @@
       const idx = state.collection.findIndex(x => x.id === item.id);
       if (idx >= 0) state.collection[idx] = item; else state.collection.unshift(item);
       state.activeReqId = item.id;
-      await saveCollection();
+      const ok=await saveCollection();
       renderReqList();
-      showToast("Request in IndexedDB gespeichert");
+      if(ok!==false)showToast("Vorlage lokal gespeichert");
     };
 
     let request;

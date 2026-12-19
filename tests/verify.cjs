@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='state,template,diffJson'
+const hooks='dbSet,state,template,diffJson'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -84,6 +84,17 @@ async function main(engine){
    }
    assert.ok(requests.every(x=>x.startsWith(base+'/')));requests.length=0
  }finally{server.closeAllConnections();server.close()}
+ // Testdoubles for both storage backends, scoped to this temporary page.
+ const denied=await page()
+ await denied.evaluate(async()=>{
+   const fail=()=>{throw new DOMException('Test','QuotaExceededError')}
+   IDBDatabase.prototype.transaction=fail
+   Storage.prototype.setItem=fail
+   await testApi.dbSet("collection",[])
+ })
+ assert.ok(await denied.isVisible('#writeProblem'))
+ assert.doesNotMatch(await denied.locator('body').innerText(),/Lokal gespeichert/)
+ await denied.context().close()
  assert.deepEqual(errors.filter(x=>!(engine==='webkit'&&x.includes('127.0.0.1')&&x.includes('/cors')&&x.includes('access control'))),[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}
