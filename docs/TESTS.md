@@ -11,3 +11,9 @@
 - **JWT:** Vorinstalliertes Beispiel-JWT zeigt Header (`HS256`), Payload und Ablaufstatus korrekt an.
 - **Regex:** Muster `([a-z0-9._%+-]+)@([a-z0-9.-]+)` markiert E-Mail-Adressen live und listet Capture Groups.
 - **Web Crypto Hash:** Eingabe „Hallo Welt“ liefert deterministischen SHA-256- und SHA-512-Hex-Digest.
+
+## Anfragevorlagen bereinigen und Regex-Laufzeit begrenzen
+
+Beim Speichern und Export bleiben Name, Methode und URL-Pfad erhalten. Keine Geheimnisse in den Pfad oder Namen eintragen. Header, Body und URL-Parameter sind für neue Vorlagen flüchtig. JWTs werden ausschließlich dekodiert. Die HTTP-Prüfung verwendet einen kurzlebigen Loopback-Endpunkt und erwartet die CORS-Sperre.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
