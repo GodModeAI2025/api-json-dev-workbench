@@ -90,6 +90,7 @@
       border: 1px solid var(--edge); border-radius: 10px; padding: 9px 11px;
       cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
+    .col-item button.open-template{display:block;color:var(--ink);background:transparent;min-width:0;flex:1;text-align:left;border:none;padding:0;white-space:normal;overflow-wrap:anywhere}
     .col-item:hover { border-color: #c5b6f5; }
     .col-item.active { border-color: var(--brand); background: var(--pale); }
     .method-tag { font-family: var(--mono); font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: var(--pale); color: var(--brand); }
@@ -669,16 +670,16 @@ mark{color:#241736!important;background:#ffe69a!important}
     function renderReqList() {
       const box = document.getElementById("reqList");
       box.innerHTML = state.collection.map(r =>
-        '<div class="col-item' + (r.id === state.activeReqId ? " active" : "") + '" data-rid="' + esc(r.id) + '">' +
-          '<div style="min-width:0;flex:1">' +
+        '<div class="col-item' + (r.id === state.activeReqId ? " active" : "") + '">' +
+          '<button type="button" class="open-template" aria-label="Vorlage öffnen · '+esc(r.name)+'" data-rid="'+esc(r.id)+'">' +
             '<span class="method-tag method-' + esc(r.method) + '">' + esc(r.method) + '</span> ' +
             '<strong style="font-size:13px">' + esc(r.name) + '</strong>' +
-            '<div class="mono" style="font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.url) + '</div>' +
-          '</div>' +
+            '<span class="mono" style="display:block;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.url) + '</span>' +
+          '</button>' +
           '<button type="button" class="btn-sm" data-del-rid="' + esc(r.id) + '" title="Vorlage „'+esc(r.name)+'“ löschen" >✕</button>' +
         '</div>'
       ).join("");
-      box.querySelectorAll("[data-rid]").forEach(el => el.onclick = (e) => {
+      box.querySelectorAll("[data-rid],[data-del-rid]").forEach(el => el.onclick = (e) => {
         const del = e.target.closest("[data-del-rid]");
         if (del) {
           e.stopPropagation();
@@ -687,7 +688,9 @@ mark{color:#241736!important;background:#ffe69a!important}
           if(selected&&confirm("Vorlage „"+selected.name+"“ löschen?"))changeTemplate(selected,selected,true);
           return;
         }
-        loadReq(el.dataset.rid);
+        const id=el.dataset.rid;
+        loadReq(id);
+        Array.from(box.querySelectorAll("[data-rid]")).find(x=>x.dataset.rid===id)?.focus();
       });
     }
 
@@ -1170,7 +1173,7 @@ mark{color:#241736!important;background:#ffe69a!important}
   // Native Schaltflächen sowie per Tastatur erreichbare dynamische Zeilen
   (() => {
     const prepare = root => {
-      for (const el of root.querySelectorAll('button[title],.col-item,.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
+      for (const el of root.querySelectorAll('button[title],.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
         if(el.matches('button')){if(!el.getAttribute('aria-label') && el.textContent.trim().length<3) el.setAttribute('aria-label',el.title)}
         else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
       }
@@ -1190,7 +1193,7 @@ mark{color:#241736!important;background:#ffe69a!important}
     prepare(document);
     new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
     document.addEventListener('keydown',e=>{
-      if(e.target.matches('[data-key-click]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}
+      if(!e.repeat&&!e.defaultPrevented&&e.target.matches('[data-key-click]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}
     });
     let last;
     document.addEventListener('click',e=>{if(!e.target.closest('dialog')) last=e.target.closest('button,[tabindex]')},true);

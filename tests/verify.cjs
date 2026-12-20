@@ -126,7 +126,13 @@ async function main(engine){
  const left=await page(),right=await page('',left.context())
  for(const t of [left,right]){
   t.removeAllListeners('dialog');t.on('dialog',d=>d.accept())
-  await t.locator('[data-rid]').first().click()
+  const item=t.locator('[data-rid]').first()
+  assert.match(await item.ariaSnapshot(),/button .*Vorlage öffnen/)
+  assert.equal(await item.locator('button').count(),0)
+  for(const key of ['Enter','Space']){
+   await item.press(key)
+   assert.ok((await item.getAttribute('aria-label')).includes(await t.inputValue('#reqName')))
+  }
  }
  await left.fill('#reqName','Test A');await left.click('#btnSaveReq')
  await left.waitForTimeout(500)
