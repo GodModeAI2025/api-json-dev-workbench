@@ -12,6 +12,14 @@ Nur Name, Methode und bereinigter Pfad werden abgeglichen. Der Test verwendet lo
 
 Anfragevorlagen sind als Aktionen mit Zielbezug ausgezeichnet. Eingabetaste und Leertaste öffnen die Auswahl.
 
+## Browser testen
+
+Wähle oben **Browser testen**. Der Test bereitet eine HTTP-Anfrage vor, ohne sie zu versenden. Er prüft auch den Hintergrundprozess für reguläre Ausdrücke, die Hashfunktionen und den UUID-Generator. Die CORS-Freigabe hängt vom jeweiligen Server ab.
+
+**Bestanden** bedeutet, dass ein kurzer Funktionstest gelungen ist. Bei Einschränkungen findest du neben dem Ergebnis einen Hinweis. Nach einer Änderung der Einstellungen kannst du **Erneut testen** wählen. Die Speicherprobe nutzt eine eigene temporäre Datenbank.
+
+Mit Node.js und Playwright lässt sich der Dialog in Chromium und WebKit über `node tests/browser-check.cjs` prüfen.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
