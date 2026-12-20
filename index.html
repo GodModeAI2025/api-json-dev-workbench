@@ -9,9 +9,9 @@
   <title>DevWerk · API-, JSON-, JWT- &amp; Entwickler-Workbench</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="DevWerk · API-, JSON-, JWT- &amp; Entwickler-Workbench">
-<meta property="og:description" content="DevWerk: API-, JSON- und JWT-Werkbank für Entwickler als eigenständige HTML-App, offline und ohne Abhängigkeiten.">
+<meta property="og:description" content="DevWerk zeigt Unterschiede zwischen zwei JSON-Dokumenten und liest JWT-Inhalte lokal aus. Die Signatur wird dabei nicht geprüft.">
 <meta property="og:url" content="https://godmodeai2025.github.io/api-json-dev-workbench/">
-<meta name="description" content="DevWerk: API-, JSON- und JWT-Werkbank für Entwickler als eigenständige HTML-App, offline und ohne Abhängigkeiten.">
+<meta name="description" content="DevWerk zeigt Unterschiede zwischen zwei JSON-Dokumenten und liest JWT-Inhalte lokal aus. Die Signatur wird dabei nicht geprüft.">
 <meta property="og:image" content="https://godmodeai2025.github.io/api-json-dev-workbench/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -258,6 +258,12 @@ mark{color:#241736!important;background:#ffe69a!important}
       header.topbar nav button { padding-inline: 8px; }
     }
 
+    .topbar .feature-note {
+      display: block; color: var(--sub); margin-block-start: 2px;
+      font-size: .82rem; font-weight: 500; line-height: 1.3; letter-spacing: normal;
+      white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+    }
+
     /* Browser testen */
     .topbar .check-browser, #browserCheck button {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -348,7 +354,7 @@ mark{color:#241736!important;background:#ffe69a!important}
       </div>
       <div>
         <h1>DevWerk</h1>
-        <div class="sub">API-Client · JSON/Diff · JWT · Regex · Krypto-Helfer</div>
+        <div class="sub feature-note">JSON vergleichen und JWT dekodieren</div>
       </div>
       <button type="button" class="check-browser" id="testBrowser" aria-haspopup="dialog" aria-controls="browserCheck" hidden>
         <svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="14" rx="3"/><path d="M5.5 11H8l2-4 3.3 7 2.1-4H18M8 21h8m-4-3v3"/></svg><span>Browser testen</span>
