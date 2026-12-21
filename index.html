@@ -528,8 +528,9 @@ footer.legal #sourceOpen{color:var(--ink)}
             <select id="reqMethod" aria-label="HTTP-Methode" style="width:120px;font-weight:700">
               <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
             </select>
-            <input id="reqUrl" type="text" class="mono" style="flex:1;min-width:240px" placeholder="https://api.beispiel.de/v1/items">
-            <button type="button" id="btnSendReq" class="btn-primary">Anfrage senden ▶</button>
+            <input id="reqUrl" type="text" class="mono" style="flex:1;min-width:240px" placeholder="https://demo.example/todos/1">
+            <button type="button" id="btnSendReq" class="btn-primary">Anfrage senden</button>
+            <span id="demoHint" style="flex-basis:100%" role="status" hidden>demo.example antwortet lokal. Die Anfrage bleibt im Browser.</span>
           </div>
 
           <div class="row">
@@ -549,7 +550,7 @@ footer.legal #sourceOpen{color:var(--ink)}
             <div id="resMeta" style="display:flex;gap:8px;flex-wrap:wrap"></div>
           </div>
           <div id="corsHint" class="notice err" hidden></div>
-          <pre id="resBody" class="code-out">Noch keine Anfrage gesendet. Klicke auf „Anfrage senden ▶“.</pre>
+          <pre id="resBody" class="code-out">Hier erscheint die Antwort auf deinen Test.</pre>
           <details id="resHeadersDetails" hidden>
             <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--sub)">Antwort-Header anzeigen</summary>
             <pre id="resHeadersOut" class="code-out" style="margin-top:8px"></pre>
@@ -980,8 +981,8 @@ footer.legal #sourceOpen{color:var(--ink)}
     }
 
     const SAMPLE_COLLECTION = [
-      { id: "req-1", name: "Beispiel: Öffentlicher JSON-Endpunkt", method: "GET", url: "https://jsonplaceholder.typicode.com/todos/1", headers: "Accept: application/json", body: "" },
-      { id: "req-2", name: "Beispiel: POST Payload testen", method: "POST", url: "https://jsonplaceholder.typicode.com/posts", headers: "Content-Type: application/json\nAccept: application/json", body: '{\n  "title": "DevWerk Test",\n  "body": "Hallo aus dem Browser",\n  "userId": 1\n}' },
+      { id: "req-1", name: "Lokale Demo · Aufgabe abrufen", method: "GET", url: "https://demo.example/todos/1", headers: "Accept: application/json", body: "" },
+      { id: "req-2", name: "Lokale Demo · Beitrag testen", method: "POST", url: "https://demo.example/posts", headers: "Content-Type: application/json\nAccept: application/json", body: '{\n  "title": "DevWerk Test",\n  "body": "Hallo aus dem Browser",\n  "userId": 1\n}' },
       { id: "req-3", name: "Lokaler Healthcheck (localhost)", method: "GET", url: "http://localhost:8080/health", headers: "Accept: application/json", body: "" }
     ];
 
@@ -1063,6 +1064,7 @@ footer.legal #sourceOpen{color:var(--ink)}
       return {id:r.id,name:r.name,method:r.method,url:u.origin+u.pathname,headers:"",body:""};
     }
     function renderReqList() {
+      showDestination();
       const box = document.getElementById("reqList");
       box.innerHTML = state.collection.map(r =>
         '<div class="col-item' + (r.id === state.activeReqId ? " active" : "") + '">' +
@@ -1157,8 +1159,10 @@ footer.legal #sourceOpen{color:var(--ink)}
       document.getElementById("reqName").value = r.name;
       document.getElementById("reqMethod").value = r.method;
       document.getElementById("reqUrl").value = r.url;
-      document.getElementById("reqHeaders").value = r.headers || "";
-      document.getElementById("reqBody").value = r.body || "";
+      // Beispielinhalt nur aus der eingebauten Vorlage, niemals aus gespeicherten Nutzdaten.
+      const fixed = SAMPLE_COLLECTION.find(x => x.id===id && x.url===r.url && x.method===r.method && demoTarget(r.url));
+      document.getElementById("reqHeaders").value = fixed?.headers || "";
+      document.getElementById("reqBody").value = fixed?.body || "";
       renderReqList();
     }
 
@@ -1187,7 +1191,29 @@ footer.legal #sourceOpen{color:var(--ink)}
       await changeTemplate(template(item),editingTemplate);
     };
 
+    // Nur dieser reservierte Übungsserver antwortet im Browser selbst.
+    function demoTarget(url) {
+      try { return new URL(url).hostname.replace(/\.$/,"") === "demo.example"; }
+      catch { return false; }
+    }
+    function demoResponse(url, {method, body}) {
+      const path = new URL(url).pathname;
+      const result = (status, data) => new Response(JSON.stringify(data), {status, headers:{"Content-Type":"application/json","X-DevWerk":"Lokale Demo"}});
+      if(method === "GET" && path === "/todos/1")
+        return result(200,{ id:1, title:"Beispielaufgabe prüfen", completed:false });
+      if(method === "POST" && path === "/posts"){
+        try { return result(201, {id:2, input: JSON.parse(body || "{}")}); }
+        catch { return result(400, {error:"Bitte gültiges JSON eingeben."}); }
+      }
+      return result(404,{error:"Die lokale Demo unterstützt GET /todos/1 und POST /posts."});
+    }
+    function showDestination(){
+      const local = demoTarget(document.getElementById("reqUrl").value.trim());
+      document.getElementById("demoHint").hidden=!local;
+      if(!request)document.getElementById("btnSendReq").textContent=local?"Lokal testen":"Anfrage senden";
+    }
     let request;
+    document.getElementById("reqUrl").addEventListener("input",showDestination);
     document.getElementById("btnSendReq").onclick = async function() {
       if(request){request.abort();return}
       const url = document.getElementById("reqUrl").value.trim();
@@ -1211,14 +1237,15 @@ footer.legal #sourceOpen{color:var(--ink)}
       document.getElementById("resBody").textContent = "Anfrage läuft...";
       const t0 = performance.now();
       try {
-        const resp = await fetch(url, opts);
+        const demo = demoTarget(url);
+        const resp = demo ? demoResponse(url, opts) : await fetch(url, opts);
         const dt = Math.round(performance.now() - t0);
         const text = await resp.text();
         let formatted = text;
         try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch {}
         const okCls = resp.ok ? "ok" : "err";
         document.getElementById("resMeta").innerHTML =
-          '<span class="badge ' + okCls + '">HTTP ' + resp.status + ' ' + esc(resp.statusText) + '</span>' +
+          '<span class="badge ' + okCls + '">' + (demo ? 'Lokale Demo · ' : '') + 'HTTP ' + resp.status + ' ' + esc(resp.statusText) + '</span>' +
           '<span class="badge">' + dt + ' ms</span>' +
           '<span class="badge">' + new TextEncoder().encode(text).length + ' Bytes</span>';
         document.getElementById("resBody").textContent = formatted || "(Leere Antwort)";
@@ -1238,7 +1265,7 @@ footer.legal #sourceOpen{color:var(--ink)}
           document.getElementById("corsHint").hidden=true;
           document.getElementById("resMeta").textContent="Abgebrochen";
         }
-      }finally{clearTimeout(timeout);request=null;this.textContent="Anfrage senden"}
+      }finally{clearTimeout(timeout);request=null;showDestination()}
     };
 
     // --- 2. JSON FORMATTER, TREE & DIFF ---
@@ -1520,12 +1547,12 @@ footer.legal #sourceOpen{color:var(--ink)}
       document.getElementById("jsonInputA").value = JSON.stringify({
         service: "kunden-api", version: "2.4.0", region: "eu-central",
         features: { webhooks: true, rateLimit: 1200 },
-        maintainers: ["Lena M.", "Tobias K."]
+        maintainers: ["Demo 01", "Demo 02"]
       }, null, 2);
       document.getElementById("jsonInputB").value = JSON.stringify({
         service: "kunden-api", version: "2.5.0", region: "eu-central",
         features: { webhooks: true, rateLimit: 2400, auditLog: true },
-        maintainers: ["Lena M.", "Tobias K.", "Mark Z."]
+        maintainers: ["Demo 01", "Demo 02", "Demo 03"]
       }, null, 2);
       updateJsonViews(true);
 
@@ -1533,12 +1560,12 @@ footer.legal #sourceOpen{color:var(--ink)}
       const b64u = (o) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       document.getElementById("jwtInput").value =
         b64u({ alg: "HS256", typ: "JWT" }) + "." +
-        b64u({ sub: "usr_4821", name: "Mark Zimmermann", role: "architect", iat: 1766131200, exp: 1892361600 }) +
+        b64u({ sub: "usr_4821", name: "Alex Beispiel", role: "architect", iat: 1766131200, exp: 1892361600 }) +
         ".beispiel_signatur_lokal";
       decodeJwt();
 
       document.getElementById("rxPattern").value = "([a-z0-9._%+-]+)@([a-z0-9.-]+\\.[a-z]{2,})";
-      document.getElementById("rxText").value = "Kontakt: team@beispiel-firma.de\nSupport: hilfe.technik@karlsruhe-dev.de\nKeine Mail: info@lokal";
+      document.getElementById("rxText").value = "Kontakt: team@betrieb.example\nSupport: hilfe.technik@support.example\nKeine Mail: info@lokal";
       runRegex();
 
       document.getElementById("btnB64Enc").click();
